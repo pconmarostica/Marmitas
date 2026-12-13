@@ -41,6 +41,16 @@
   .btn-sm { padding: 5px 9px; font-size: 0.78rem; }
   .btn-edit { background: #f4f6f5; color: #1f2937; }
   .btn-danger { background: #dc2626b0; color: #fff; }
+    .btn-cancel {
+    background: #610000;
+    color: #ffffff;
+    transition: background-color 0.2s ease, transform 0.1s ease;
+  }
+  .btn-cancel:hover {
+    background: #9c1313;
+  }
+
+
 
   .sync-bar {
     background: #ecfdf5; border-bottom: 1px solid #a7f3d0; padding: 10px 24px;
@@ -288,6 +298,25 @@
         </table>
       </div>
     </div>
+          <!-- SEÇÃO EXCLUSIVA DE BASES / SUB-RECEITAS -->
+      <div style="margin-top:24px; padding-top:16px; border-top:2px dashed #cbd5e1;">
+        <h3 style="font-size:1rem; color:var(--primary); margin-bottom:10px;">🥣 Bases / Sub-receitas Cadastradas (Uso Interno nas Receitas)</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Nome da Base</th>
+                <th>Grupo</th>
+                <th class="num">Rendimento Receita</th>
+                <th class="num">Custo / kg Pronto</th>
+                <th class="no-print">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyBasesCardapio"></tbody>
+          </table>
+        </div>
+      </div>
+
   </section>
 
   <!-- ABA 2: MONTAR / EDITAR RECEITA -->
@@ -317,6 +346,13 @@
           <label>Observações de Preparo / Cozinha</label>
           <input type="text" id="pratoObs" placeholder="Ex: Salgar no final, choque térmico...">
         </div>
+                <div class="form-group" style="display:flex; align-items:center; padding-top:22px;">
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:700; color:var(--primary); margin:0;">
+            <input type="checkbox" id="pratoEhBase" style="width:18px; height:18px;">
+            <span>🥣 Salvar como Base / Sub-receita (não vai para venda)</span>
+          </label>
+        </div>
+
       </div>
 
       <div class="progress-box">
@@ -361,6 +397,9 @@
 
       <div class="no-print" style="margin-top:16px; display:flex; justify-content:flex-end; gap:10px;">
         <button class="btn btn-accent" onclick="salvarPrato()">💾 Salvar Prato no Cardápio</button>
+        <button type="button" class="btn btn-cancel" onclick="cancelarMontagemPrato()">✖ Cancelar</button>
+
+
       </div>
     </div>
   </section>
@@ -448,6 +487,11 @@
       <div class="card-header">
         <h2>🛒 Planejamento Semanal de Produção</h2>
         <div class="no-print" style="display:flex; gap:8px;">
+        <div class="no-print" style="display:flex; gap:8px;">
+          <button class="btn btn-light btn-sm" onclick="adicionarPratoManualPlanejamento()">➕ Adicionar Prato Extra</button>
+          <button class="btn btn-accent btn-sm" onclick="zerarPlanejamento()">🧹 Zerar Quantidades</button>
+        </div>
+
           <button class="btn btn-accent btn-sm" onclick="zerarPlanejamento()">🧹 Zerar Quantidades</button>
          <!-- <button class="btn btn-light btn-sm" onclick="window.print()">📄 Exportar PDF desta Aba</button>-->
         </div>
@@ -892,8 +936,38 @@ function fmt(v) {
 }
 
 function getInsumo(id) {
-  return db.insumos.find(i => i.id === id) || { nome: id, grupo: "Tempero/Base", preco: 0, fator: 1 };
+  const ins = db.insumos.find(i => i.id === id);
+  if (ins) return ins;
+
+  // Se não achou nos insumos comuns, verifica se é uma Base / Sub-receita
+  const base = db.pratos.find(p => p.id === id && p.ehBase);
+  if (base) {
+    let pesoTotalBase = 0;
+    let custoTotalBase = 0;
+    (base.itens || []).forEach(it => {
+      const subIns = db.insumos.find(i => i.id === it.insumoId);
+      if (subIns) {
+        const custoKgPronto = subIns.preco / (subIns.fator || 1);
+        pesoTotalBase += Number(it.pesoPronto || 0);
+        custoTotalBase += (Number(it.pesoPronto || 0) / 1000) * custoKgPronto;
+      }
+    });
+    const precoKgBase = pesoTotalBase > 0 ? (custoTotalBase / (pesoTotalBase / 1000)) : 0;
+    const grupoMap = { proteina: "Proteína", carbo: "Carboidrato", legumes: "Legumes" };
+    return {
+      id: base.id,
+      nome: "🥣 " + base.nome,
+      grupo: grupoMap[base.regra] || "Tempero/Base",
+      preco: precoKgBase,
+      fator: 1,
+      ehBase: true
+    };
+  }
+  return { nome: "Desconhecido", grupo: "Tempero/Base", preco: 0, fator: 1 };
 }
+
+
+
 
 function calcularCustoPratoP(prato) {
   let custoInsumos = 0;
@@ -948,10 +1022,42 @@ function atualizarParametros() {
 function renderizarCardapio() {
   const tbody = document.getElementById("tbodyCardapio");
   tbody.innerHTML = "";
+  const tbodyBases = document.getElementById("tbodyBasesCardapio");
+  if (tbodyBases) tbodyBases.innerHTML = "";
+
   const mk = Number(db.params.markup || 2.8);
   const emb = Number(db.params.embalagem || 0);
 
   db.pratos.forEach(p => {
+        if (p.ehBase) {
+      if (tbodyBases) {
+        let pesoTotal = 0, custoTotal = 0;
+        (p.itens || []).forEach(it => {
+          const sub = getInsumo(it.insumoId);
+          const peso = Number(it.pesoPronto || 0);
+          pesoTotal += peso;
+          custoTotal += (peso / 1000) * (sub.preco / (sub.fator || 1));
+        });
+        const custoKg = pesoTotal > 0 ? (custoTotal / (pesoTotal / 1000)) : 0;
+        const grupoNome = p.regra === "proteina" ? "Proteína" : (p.regra === "carbo" ? "Carboidrato" : (p.regra === "legumes" ? "Legumes" : "Tempero/Base"));
+
+        const trB = document.createElement("tr");
+        trB.innerHTML = `
+          <td><strong>🥣 ${p.nome}</strong></td>
+          <td><span class="badge badge-base">${grupoNome}</span></td>
+          <td class="num">${pesoTotal}g</td>
+          <td class="num"><strong>${fmt(custoKg)}/kg</strong></td>
+          <td class="no-print" style="white-space: nowrap;">
+            <button class="btn btn-edit btn-sm" onclick="editarPrato('${p.id}')" title="Editar receita da base">✏️</button>
+            <button class="btn btn-light btn-sm" onclick="duplicarPrato('${p.id}')" title="Duplicar base">📋</button>
+            <button class="btn btn-danger btn-sm" onclick="excluirPrato('${p.id}')" title="Excluir base">🗑</button>
+          </td>
+        `;
+        tbodyBases.appendChild(trB);
+      }
+      return;
+    }
+
     let prot = 0, carb = 0, leg = 0;
     p.itens.forEach(it => {
       const ins = getInsumo(it.insumoId);
@@ -987,6 +1093,7 @@ function renderizarCardapio() {
       <td class="num"><strong>${fmt(vendaG)}</strong></td>
       <td class="no-print" style="white-space: nowrap;">
         <button class="btn btn-edit btn-sm" onclick="editarPrato('${p.id}')">✏️  </button>
+        <button class="btn btn-light btn-sm" onclick="duplicarPrato('${p.id}')" title="Duplicar prato para criar variação">📋</button>
         <button class="btn btn-danger btn-sm" onclick="excluirPrato('${p.id}')">🗑</button>
       </td>
     `;
@@ -996,14 +1103,33 @@ function renderizarCardapio() {
 
 function atualizarSelectInsumos() {
   const sel = document.getElementById("selInsumoPrato");
+  if (!sel) return;
   sel.innerHTML = "";
+
+  const bases = db.pratos.filter(p => p.ehBase);
+  if (bases.length > 0) {
+    const grpBase = document.createElement("optgroup");
+    grpBase.label = "🥣 Bases / Sub-receitas Prontas";
+    bases.forEach(b => {
+      const opt = document.createElement("option");
+      opt.value = b.id;
+      opt.textContent = `🥣 ${b.nome}`;
+      grpBase.appendChild(opt);
+    });
+    sel.appendChild(grpBase);
+  }
+
+  const grpIns = document.createElement("optgroup");
+  grpIns.label = "🥕 Ingredientes Individuais";
   db.insumos.forEach(ins => {
     const opt = document.createElement("option");
     opt.value = ins.id;
     opt.textContent = `${ins.nome} (${ins.grupo})`;
-    sel.appendChild(opt);
+    grpIns.appendChild(opt);
   });
+  sel.appendChild(grpIns);
 }
+
 
 function novoPrato() {
   pratoEditandoId = null;
@@ -1013,6 +1139,8 @@ function novoPrato() {
   document.getElementById("pratoNome").value = "";
   document.getElementById("pratoRegra").value = "40/30/30";
   document.getElementById("pratoObs").value = "";
+  if (document.getElementById("pratoEhBase")) document.getElementById("pratoEhBase").checked = false;
+
   document.getElementById("qtdProntoPrato").value = "";
   document.getElementById("btnAddItem").textContent = "➕ Adicionar Ingrediente";
   renderizarItensMontagem();
@@ -1028,10 +1156,48 @@ function editarPrato(id) {
   document.getElementById("pratoNome").value = p.nome;
   document.getElementById("pratoRegra").value = p.regra;
   document.getElementById("pratoObs").value = p.obs || "";
+    if (document.getElementById("pratoEhBase")) document.getElementById("pratoEhBase").checked = !!p.ehBase;
+
   document.getElementById("btnAddItem").textContent = "➕ Adicionar Ingrediente";
   renderizarItensMontagem();
   abrirAba("aba2", document.querySelectorAll("nav.tabs button")[1]);
 }
+
+function duplicarPrato(id) {
+  const prato = db.pratos.find(p => p.id === id);
+  if (!prato) return;
+
+  // Define como null para que seja salvo como um PRATO NOVO (não sobrescreve o original)
+  pratoEditandoId = null;
+
+  // Limpa o número antigo do início do nome e calcula o próximo número automático
+  const nomeSemNumero = (prato.nome || "").trim().replace(/^\d+\s*[\.\-\)]\s*/, "");
+  let maiorNum = 0;
+  db.pratos.forEach(p => {
+    const match = (p.nome || "").trim().match(/^(\d+)/);
+    if (match) {
+      const n = parseInt(match[1], 10);
+      if (n > maiorNum) maiorNum = n;
+    }
+  });
+  const proximoNum = maiorNum > 0 ? maiorNum + 1 : db.pratos.length + 1;
+
+  // Preenche a Aba 2 com os dados copiados
+  document.getElementById("pratoNome").value = `${proximoNum}. ${nomeSemNumero} (Cópia)`;
+  document.getElementById("pratoRegra").value = prato.regra || "livre";
+  document.getElementById("pratoObs").value = prato.obs || "";
+    if (document.getElementById("pratoEhBase")) document.getElementById("pratoEhBase").checked = !!prato.ehBase;
+
+  itensTemporarios = JSON.parse(JSON.stringify(prato.itens || []));
+
+  renderizarItensMontagem();
+
+  // Abre automaticamente a Aba 2 (Montagem / Ficha Técnica) pronta para ajuste
+  const btnAba2 = document.querySelectorAll("nav.tabs button")[1];
+  if (btnAba2) abrirAba("aba2", btnAba2);
+  document.getElementById("pratoNome").focus();
+}
+
 
 function excluirPrato(id) {
   if (!confirm("Deseja realmente excluir este prato do cardápio?")) return;
@@ -1129,6 +1295,7 @@ function salvarPrato() {
   let nome = document.getElementById("pratoNome").value.trim();
   const regra = document.getElementById("pratoRegra").value;
   const obs = document.getElementById("pratoObs").value.trim();
+  const ehBase = document.getElementById("pratoEhBase") ? document.getElementById("pratoEhBase").checked : false;
 
   if (!nome || itensTemporarios.length === 0) {
     alert("Preencha o nome do prato e adicione ao menos um ingrediente.");
@@ -1137,12 +1304,14 @@ function salvarPrato() {
 
   if (pratoEditandoId) {
     const idx = db.pratos.findIndex(p => p.id === pratoEditandoId);
-    if (idx >= 0) db.pratos[idx] = { id: pratoEditandoId, nome, regra, obs, itens: JSON.parse(JSON.stringify(itensTemporarios)) };
+        if (idx >= 0) db.pratos[idx] = { id: pratoEditandoId, nome, regra, obs, ehBase, itens: JSON.parse(JSON.stringify(itensTemporarios)) };
   } else {
     // Numeração automática ao criar prato novo (caso você não tenha digitado o número na frente)
-    if (!/^\d+\s*[\.\-\)]/.test(nome)) {
+      if (!ehBase && !/^\d+\s*[\.\-\)]/.test(nome)) {
       let maiorNum = 0;
       db.pratos.forEach(p => {
+        if (p.ehBase) return;
+
         const match = (p.nome || "").trim().match(/^(\d+)/);
         if (match) {
           const n = parseInt(match[1], 10);
@@ -1152,14 +1321,28 @@ function salvarPrato() {
       const proximoNum = maiorNum > 0 ? maiorNum + 1 : db.pratos.length + 1;
       nome = `${proximoNum}. ${nome}`;
     }
+    db.pratos.push({ id: "p_" + Date.now(), nome, regra, obs, ehBase, itens: JSON.parse(JSON.stringify(itensTemporarios)) });
 
-    db.pratos.push({ id: "p_" + Date.now(), nome, regra, obs, itens: JSON.parse(JSON.stringify(itensTemporarios)) });
   }
 
   novoPrato();
   renderizarTudo();
   salvarNaNuvem();
   abrirAba("aba1", document.querySelectorAll("nav.tabs button")[0]);
+}
+
+function cancelarMontagemPrato() {
+  if (typeof novoPrato === "function") {
+    novoPrato();
+  } else {
+    pratoEditandoId = null;
+    itensTemporarios = [];
+    document.getElementById("pratoNome").value = "";
+    document.getElementById("pratoObs").value = "";
+    renderizarItensMontagem();
+  }
+  const btnAba1 = document.querySelectorAll("nav.tabs button")[0];
+  if (btnAba1) abrirAba("aba1", btnAba1);
 }
 
 
@@ -1356,12 +1539,44 @@ function excluirInsumo(idx) {
 }
 
 
+function adicionarPratoManualPlanejamento() {
+  const pratosVenda = db.pratos.filter(p => !p.ehBase);
+  if (pratosVenda.length === 0) return;
+
+  const lista = pratosVenda.map((p, i) => `${i + 1}. ${p.nome}`).join("\n");
+  const escolha = prompt(`Qual prato deseja incluir no planejamento?\n\n${lista}\n\nDigite o número da lista:`);
+  if (!escolha) return;
+
+  const idx = parseInt(escolha) - 1;
+  if (isNaN(idx) || idx < 0 || idx >= pratosVenda.length) {
+    alert("Número inválido.");
+    return;
+  }
+
+  const pratoEscolhido = pratosVenda[idx];
+  if (!db.planejamento[pratoEscolhido.id]) {
+    db.planejamento[pratoEscolhido.id] = { P: 1, M: 0, G: 0 };
+  } else {
+    db.planejamento[pratoEscolhido.id].P = (db.planejamento[pratoEscolhido.id].P || 0) + 1;
+  }
+  renderizarPlanejamento();
+  salvarNaNuvem();
+}
+
 function renderizarPlanejamento() {
   const tbody = document.getElementById("tbodyPlanejamento");
   tbody.innerHTML = "";
+  let temAlgumItem = false;
+
   db.pratos.forEach(p => {
+    if (p.ehBase) return;
     const qtds = db.planejamento[p.id] || { P: 0, M: 0, G: 0 };
     const tot = (qtds.P || 0) + (qtds.M || 0) + (qtds.G || 0);
+
+    // Exibe apenas os pratos que têm ao menos 1 unidade planejada
+    if (tot <= 0) return;
+    temAlgumItem = true;
+
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td><strong>${p.nome}</strong></td>
@@ -1372,8 +1587,14 @@ function renderizarPlanejamento() {
     `;
     tbody.appendChild(tr);
   });
+
+  if (!temAlgumItem) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#6b7280; padding:16px;">Nenhum prato em produção no momento. Lance pedidos na Aba 5 ou clique em "+ Adicionar Prato Extra".</td></tr>`;
+  }
+
   calcularListaCompras();
 }
+
 
 function atualizarQtdPlan(pratoId, tam, val) {
   if (!db.planejamento[pratoId]) db.planejamento[pratoId] = { P: 0, M: 0, G: 0 };
@@ -1385,16 +1606,32 @@ function atualizarQtdPlan(pratoId, tam, val) {
 function calcularListaCompras() {
   const totais = {};
   db.pratos.forEach(p => {
-    const q = db.planejamento[p.id] || { P: 0, M: 0, G: 0 };
+    if (p.ehBase) return; // Bases não são vendidas diretamente; são calculadas dentro dos pratos
+    const q = db.planning ? db.planning[p.id] : (db.planejamento[p.id] || { P: 0, M: 0, G: 0 });
     const fatorTotal = (q.P || 0) * 1 + (q.M || 0) * 1.2 + (q.G || 0) * 1.4;
     if (fatorTotal > 0) {
       p.itens.forEach(it => {
-        const ins = getInsumo(it.insumoId);
-        const kgCru = ((it.pesoPronto * fatorTotal) / 1000) / (ins.fator || 1);
-        totais[it.insumoId] = (totais[it.insumoId] || 0) + kgCru;
+        const base = db.pratos.find(b => b.id === it.insumoId && b.ehBase);
+        if (base) {
+          // Desmembra os ingredientes crus da Base proporcionalmente ao peso usado na marmita
+          const pesoTotalBase = (base.itens || []).reduce((acc, sub) => acc + Number(sub.pesoPronto || 0), 0);
+          if (pesoTotalBase > 0) {
+            const proporcao = (Number(it.pesoPronto || 0) * fatorTotal) / pesoTotalBase;
+            base.itens.forEach(sub => {
+              const subIns = getInsumo(sub.insumoId);
+              const kgCru = ((Number(sub.pesoPronto || 0) * proporcao) / 1000) / (subIns.fator || 1);
+              totais[sub.insumoId] = (totais[sub.insumoId] || 0) + kgCru;
+            });
+          }
+        } else {
+          const ins = getInsumo(it.insumoId);
+          const kgCru = ((it.pesoPronto * fatorTotal) / 1000) / (ins.fator || 1);
+          totais[it.insumoId] = (totais[it.insumoId] || 0) + kgCru;
+        }
       });
     }
   });
+
 
   const tbody = document.getElementById("tbodyListaCompras");
   tbody.innerHTML = "";
@@ -1475,6 +1712,8 @@ function atualizarSelectPedidos() {
   if (!sel) return;
   sel.innerHTML = "";
   db.pratos.forEach(p => {
+        if (p.ehBase) return;
+
     const opt = document.createElement("option");
     opt.value = p.id;
     opt.textContent = p.nome;

@@ -336,7 +336,14 @@
           <input type="text" id="pratoNome" placeholder="Ex: 13. Carne de Panela com Purê">
         </div>
         <div class="form-group">
-          <label>Regra Nutricional</label>
+          <label style="display:flex; justify-content:space-between; align-items:center;">
+            <span id="lblRegraPrato">Regra Nutricional</span>
+            <span style="display:flex; gap:8px;">
+              <button type="button" onclick="criarNovaRegraOuGrupoPrato()" style="background:none; border:none; color:var(--primary); font-weight:700; cursor:pointer; font-size:0.8rem; padding:0;">➕ Novo</button>
+              <button type="button" onclick="abrirModalRegrasPrato()" title="Gerenciar / Excluir" style="background:none; border:none; color:var(--muted); cursor:pointer; font-size:0.8rem; padding:0;">⚙️</button>
+            </span>
+          </label>
+
           <select id="pratoRegra" onchange="renderizarItensMontagem()">
             <option value="40/30/30">40% Proteína / 30% Carbo / 30% Legumes</option>
             <option value="50/50">50% Proteína / 50% Carbo (Massas / Escondidinhos)</option>
@@ -348,7 +355,8 @@
         </div>
                 <div class="form-group" style="display:flex; align-items:center; padding-top:22px;">
           <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:700; color:var(--primary); margin:0;">
-            <input type="checkbox" id="pratoEhBase" style="width:18px; height:18px;">
+            <input type="checkbox" id="pratoEhBase" onchange="alternarModoSubReceita()" style="width:18px; height:18px;">
+
             <span>🥣 Salvar como Base / Sub-receita (não vai para venda)</span>
           </label>
         </div>
@@ -371,7 +379,8 @@
           <select id="selInsumoPrato"></select>
         </div>
         <div class="form-group">
-          <label>Peso Pronto na Marmita P (gramas)</label>
+          <label id="lblPesoProntoPrato">Peso Pronto na Marmita P (gramas)</label>
+
           <input type="number" id="qtdProntoPrato" placeholder="Ex: 90" step="1">
         </div>
         <div class="form-group" style="justify-content:flex-end;">
@@ -396,7 +405,8 @@
       </table>
 
       <div class="no-print" style="margin-top:16px; display:flex; justify-content:flex-end; gap:10px;">
-        <button class="btn btn-accent" onclick="salvarPrato()">💾 Salvar Prato no Cardápio</button>
+        <button id="btnSalvarPrato" class="btn btn-accent" onclick="salvarPrato()">💾 Salvar Prato no Cardápio</button>
+
         <button type="button" class="btn btn-cancel" onclick="cancelarMontagemPrato()">✖ Cancelar</button>
 
 
@@ -408,9 +418,23 @@
   <section id="aba3" class="tab-content">
     <div class="card">
       <div class="card-header">
-        <h2>🥩 Cadastrar / Atualizar Insumos</h2>
-       <!-- <button class="btn btn-light btn-sm no-print" onclick="window.print()">📄 Exportar PDF desta Aba</button>-->
+        <h2>🥩 Cadastrar / Atualizar Insumos & Estoque</h2>
+        <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" id="btnToggleEstoque" class="btn btn-light" onclick="alternarModoEstoque()" style="border:1px solid var(--primary); color:var(--primary);">📦 Ativar Controle de Estoque</button>
+          <button type="button" id="btnBaixarProducaoEstoque" class="btn btn-accent" onclick="baixarEstoqueDaProducao()" style="display:none;" title="Desconta do estoque os ingredientes dos pedidos da Aba 4">📉 Dar Baixa na Produção (Aba 4)</button>
+        </div>
+              <!-- FILTRO RÁPIDO DE ESTOQUE (ABA 3) -->
+      <div id="barraFiltroEstoque" class="no-print" style="display:none; background:#eff6ff; border:1px solid #bfdbfe; padding:10px 14px; border-radius:8px; margin-bottom:14px; align-items:center; gap:10px; flex-wrap:wrap;">
+        <strong style="font-size:0.85rem; color:#1e3a8a;">🔍 Filtrar Estoque:</strong>
+        <select id="filtroStatusEstoque" onchange="renderizarInsumos()" style="padding:5px 10px; border:1px solid var(--border); border-radius:6px; font-size:0.85rem;">
+          <option value="todos">📋 Mostrar Todos os Insumos</option>
+          <option value="alertas">🚨 Apenas em Alerta (Falta p/ Produção ou Mínimo)</option>
+          <option value="producao">🍲 Apenas Vinculados à Produção (Aba 4)</option>
+        </select>
       </div>
+
+      </div>
+
       <div class="grid-4 no-print" style="margin-bottom:16px;">
         <div class="form-group">
           <label>Nome do Ingrediente</label>
@@ -437,9 +461,11 @@
           <input type="number" id="insumoFator" step="0.01" value="1.00">
         </div>
       </div>
-      <div class="no-print" style="margin-bottom:16px;">
-        <button class="btn btn-primary" onclick="adicionarInsumo()">➕ Salvar Novo Insumo</button>
+      <div class="no-print" style="margin-bottom:16px; display:flex; gap:8px;">
+        <button id="btnSalvarInsumo" class="btn btn-primary" onclick="adicionarInsumo()">➕ Salvar Novo Insumo</button>
+        <button id="btnCancelarEdicaoInsumo" class="btn btn-light" onclick="cancelarEdicaoInsumo()" style="display:none;">✖ Cancelar</button>
       </div>
+
 
       <div style="overflow-x:auto;">
         <table>
@@ -449,10 +475,15 @@
               <th>Grupo</th>
               <th class="num">Preço Compra (R$/kg)</th>
               <th class="num">Fator Rendimento</th>
-              <th class="num">Custo Real Pronto (R$/kg)</th>
-              <th class="no-print">Excluir</th>
+              <th class="num">Custo Real Pronto</th>
+              <th class="num col-estoque" style="display:none; background:#eff6ff; color:#1e3a8a;">Estoque Atual</th>
+              <th class="num col-estoque" style="display:none; background:#eff6ff; color:#1e3a8a;">Estoque Mín.</th>
+              <th class="num col-estoque" style="display:none; background:#eff6ff; color:#1e3a8a;">Uso Aba 4</th>
+              <th class="col-estoque" style="display:none; background:#eff6ff; color:#1e3a8a;">Status Estoque</th>
+              <th class="no-print">Ações</th>
             </tr>
           </thead>
+
           <tbody id="tbodyInsumos"></tbody>
         </table>
       </div>
@@ -514,22 +545,31 @@
     </div>
 
     <div class="card">
-      <div class="card-header">
+            <div class="card-header">
         <h2>📦 Lista Consolidada de Compras (Peso Bruto / Cru)</h2>
-        <strong id="totalCompraEstimado" style="color:var(--primary); font-size:1.05rem;">Total Estimado: R$ 0,00</strong>
+        <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+          <label class="no-print" style="display:flex; align-items:center; gap:6px; font-size:0.85rem; font-weight:600; color:var(--primary); cursor:pointer;">
+            <input type="checkbox" id="chkAbaterEstoqueCompras" checked onchange="calcularListaCompras()" style="width:16px; height:16px;">
+            Abater saldo em estoque
+          </label>
+          <strong id="totalCompraEstimado" style="color:var(--primary); font-size:1.05rem;">Total Estimado: R$ 0,00</strong>
+        </div>
       </div>
       <table>
         <thead>
           <tr>
             <th>Ingrediente para Compra</th>
             <th>Grupo</th>
-            <th class="num">Quantidade Bruta (kg / L)</th>
-            <th class="num">Custo Unitário (R$)</th>
+            <th class="num">Total Receitas</th>
+            <th class="num">Em Estoque</th>
+            <th class="num" style="color:var(--primary);">Comprar Agora</th>
+            <th class="num">Preço Unit.</th>
             <th class="num">Subtotal (R$)</th>
           </tr>
         </thead>
         <tbody id="tbodyListaCompras"></tbody>
       </table>
+
     </div>
   </section>
     
@@ -1135,16 +1175,15 @@ function novoPrato() {
   pratoEditandoId = null;
   itensTemporarios = [];
   itemEditandoIdx = null;
-  document.getElementById("tituloFormPrato").textContent = "🍲 Montar Nova Receita (Base Marmita P = 250g)";
   document.getElementById("pratoNome").value = "";
-  document.getElementById("pratoRegra").value = "40/30/30";
   document.getElementById("pratoObs").value = "";
-  if (document.getElementById("pratoEhBase")) document.getElementById("pratoEhBase").checked = false;
-
   document.getElementById("qtdProntoPrato").value = "";
   document.getElementById("btnAddItem").textContent = "➕ Adicionar Ingrediente";
-  renderizarItensMontagem();
+  if (document.getElementById("pratoEhBase")) document.getElementById("pratoEhBase").checked = false;
+  alternarModoSubReceita();
+  document.getElementById("pratoRegra").value = "40/30/30";
 }
+
 
 function editarPrato(id) {
   const p = db.pratos.find(x => x.id === id);
@@ -1152,24 +1191,23 @@ function editarPrato(id) {
   pratoEditandoId = p.id;
   itensTemporarios = JSON.parse(JSON.stringify(p.itens));
   itemEditandoIdx = null;
+  if (document.getElementById("pratoEhBase")) document.getElementById("pratoEhBase").checked = !!p.ehBase;
+  alternarModoSubReceita();
   document.getElementById("tituloFormPrato").textContent = "✏️ Editando: " + p.nome;
   document.getElementById("pratoNome").value = p.nome;
   document.getElementById("pratoRegra").value = p.regra;
   document.getElementById("pratoObs").value = p.obs || "";
-    if (document.getElementById("pratoEhBase")) document.getElementById("pratoEhBase").checked = !!p.ehBase;
-
   document.getElementById("btnAddItem").textContent = "➕ Adicionar Ingrediente";
   renderizarItensMontagem();
   abrirAba("aba2", document.querySelectorAll("nav.tabs button")[1]);
 }
 
+
 function duplicarPrato(id) {
   const prato = db.pratos.find(p => p.id === id);
   if (!prato) return;
-
   // Define como null para que seja salvo como um PRATO NOVO (não sobrescreve o original)
   pratoEditandoId = null;
-
   // Limpa o número antigo do início do nome e calcula o próximo número automático
   const nomeSemNumero = (prato.nome || "").trim().replace(/^\d+\s*[\.\-\)]\s*/, "");
   let maiorNum = 0;
@@ -1181,17 +1219,15 @@ function duplicarPrato(id) {
     }
   });
   const proximoNum = maiorNum > 0 ? maiorNum + 1 : db.pratos.length + 1;
-
   // Preenche a Aba 2 com os dados copiados
+   if (document.getElementById("pratoEhBase")) document.getElementById("pratoEhBase").checked = !!prato.ehBase;
+  alternarModoSubReceita();
   document.getElementById("pratoNome").value = `${proximoNum}. ${nomeSemNumero} (Cópia)`;
-  document.getElementById("pratoRegra").value = prato.regra || "livre";
+  document.getElementById("pratoRegra").value = prato.regra || (prato.ehBase ? "proteina" : "40/30/30");
   document.getElementById("pratoObs").value = prato.obs || "";
-    if (document.getElementById("pratoEhBase")) document.getElementById("pratoEhBase").checked = !!prato.ehBase;
 
   itensTemporarios = JSON.parse(JSON.stringify(prato.itens || []));
-
   renderizarItensMontagem();
-
   // Abre automaticamente a Aba 2 (Montagem / Ficha Técnica) pronta para ajuste
   const btnAba2 = document.querySelectorAll("nav.tabs button")[1];
   if (btnAba2) abrirAba("aba2", btnAba2);
@@ -1247,6 +1283,154 @@ function removerItemReceita(idx) {
   renderizarItensMontagem();
 }
 
+function obterRegrasPrato() {
+  const padrao = ["40/30/30", "50/50"];
+  if (!db.regrasPrato) db.regrasPrato = [...padrao];
+  db.pratos.forEach(p => {
+    if (!p.ehBase && p.regra && !db.regrasPrato.includes(p.regra)) {
+      db.regrasPrato.push(p.regra);
+    }
+  });
+  return db.regrasPrato;
+}
+
+function obterGruposBase() {
+  const padrao = [
+    { val: "proteina", rotulo: "🥩 Proteína (ex: Almôndega, Carne Desfiada)" },
+    { val: "carbo", rotulo: "🥔 Carboidrato (ex: Purês, Arroz Temperado)" },
+    { val: "legumes", rotulo: "🥦 Legumes (ex: Mix de Legumes)" },
+    { val: "base", rotulo: "🧂 Tempero / Molho Base" }
+  ];
+  if (!db.gruposBase) db.gruposBase = [...padrao];
+  return db.gruposBase;
+}
+
+function alternarModoSubReceita() {
+  const ehBase = document.getElementById("pratoEhBase") ? document.getElementById("pratoEhBase").checked : false;
+  const selRegra = document.getElementById("pratoRegra");
+  const valorAtual = selRegra.value;
+
+  if (ehBase) {
+    document.getElementById("tituloFormPrato").textContent = "🥣 Montar Sub-receita / Base (Padrão sugerido: 1.000g prontos)";
+    document.getElementById("lblRegraPrato").textContent = "Grupo Principal desta Base";
+    document.getElementById("lblPesoProntoPrato").textContent = "Peso Pronto na Sub-receita (gramas)";
+    document.getElementById("btnSalvarPrato").textContent = "💾 Salvar Sub-receita";
+
+    const grupos = obterGruposBase();
+    selRegra.innerHTML = grupos.map(g => `<option value="${g.val}">${g.rotulo}</option>`).join("");
+    if (grupos.some(g => g.val === valorAtual)) selRegra.value = valorAtual;
+  } else {
+    document.getElementById("tituloFormPrato").textContent = pratoEditandoId ? "✏️ Editando Prato" : "🍲 Montar Nova Receita (Base Marmita P = 250g)";
+    document.getElementById("lblRegraPrato").textContent = "Regra Nutricional";
+    document.getElementById("lblPesoProntoPrato").textContent = "Peso Pronto na Marmita P (gramas)";
+    document.getElementById("btnSalvarPrato").textContent = "💾 Salvar Prato no Cardápio";
+
+    const regras = obterRegrasPrato();
+    const nomesBonitos = {
+      "40/30/30": "40% Proteína / 30% Carbo / 30% Legumes",
+      "50/50": "50% Proteína / 50% Carbo (Massas / Escondidinhos)"
+    };
+    selRegra.innerHTML = regras.map(r => `<option value="${r}">${nomesBonitos[r] || r}</option>`).join("");
+    if (regras.includes(valorAtual)) selRegra.value = valorAtual;
+  }
+
+  renderizarItensMontagem();
+}
+
+function criarNovaRegraOuGrupoPrato() {
+  const ehBase = document.getElementById("pratoEhBase") ? document.getElementById("pratoEhBase").checked : false;
+
+  if (ehBase) {
+    const novo = prompt("Digite o nome do novo Grupo Principal para Sub-receitas (ex: Molhos, Caldos):");
+    if (!novo || !novo.trim()) return;
+    const nomeLimpo = novo.trim();
+    const grupos = obterGruposBase();
+    if (!grupos.some(g => g.val.toLowerCase() === nomeLimpo.toLowerCase())) {
+      db.gruposBase.push({ val: nomeLimpo, rotulo: nomeLimpo });
+    }
+    alternarModoSubReceita();
+    document.getElementById("pratoRegra").value = nomeLimpo;
+  } else {
+    const nova = prompt("Digite a nova Regra Nutricional para Pratos (ex: 60/40 ou Low Carb 50/50):");
+    if (!nova || !nova.trim()) return;
+    const regraLimpa = nova.trim();
+    const regras = obterRegrasPrato();
+    if (!regras.includes(regraLimpa)) {
+      db.regrasPrato.push(regraLimpa);
+    }
+    alternarModoSubReceita();
+    document.getElementById("pratoRegra").value = regraLimpa;
+  }
+  salvarNaNuvem();
+}
+
+function abrirModalRegrasPrato() {
+  const modal = document.getElementById("modalGrupos");
+  const lista = document.getElementById("listaModalGrupos");
+  if (!modal || !lista) return;
+
+  const ehBase = document.getElementById("pratoEhBase") ? document.getElementById("pratoEhBase").checked : false;
+  const tituloModal = modal.querySelector("strong");
+
+  if (ehBase) {
+    if (tituloModal) tituloModal.textContent = "🥣 Grupos de Sub-receitas";
+    const grupos = obterGruposBase();
+    const padroes = ["proteina", "carbo", "legumes", "base"];
+    lista.innerHTML = grupos.map(g => {
+      const isPadrao = padroes.includes(g.val);
+      const valEsc = g.val.replace(/'/g, "\\'");
+      const acao = isPadrao
+        ? `<span style="font-size:0.75rem; color:var(--muted);">Padrão</span>`
+        : `<button type="button" class="btn btn-danger btn-sm" onclick="excluirRegraOuGrupoPrato('${valEsc}', true)" title="Excluir">🗑</button>`;
+      return `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:#f9fafb; border:1px solid #e5e7eb; border-radius:6px;">
+          <strong style="font-size:0.9rem; color:var(--text);">${g.rotulo}</strong>
+          ${acao}
+        </div>
+      `;
+    }).join("");
+  } else {
+    if (tituloModal) tituloModal.textContent = "⚖️ Regras Nutricionais dos Pratos";
+    const regras = obterRegrasPrato();
+    const padroes = ["40/30/30", "50/50"];
+    lista.innerHTML = regras.map(r => {
+      const isPadrao = padroes.includes(r);
+      const rEsc = r.replace(/'/g, "\\'");
+      const acao = isPadrao
+        ? `<span style="font-size:0.75rem; color:var(--muted);">Padrão</span>`
+        : `<button type="button" class="btn btn-danger btn-sm" onclick="excluirRegraOuGrupoPrato('${rEsc}', false)" title="Excluir">🗑</button>`;
+      return `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:#f9fafb; border:1px solid #e5e7eb; border-radius:6px;">
+          <strong style="font-size:0.9rem; color:var(--text);">${r}</strong>
+          ${acao}
+        </div>
+      `;
+    }).join("");
+  }
+
+  modal.style.display = "flex";
+}
+
+function excluirRegraOuGrupoPrato(valor, isBase) {
+  if (!confirm(`Deseja excluir "${valor}"?`)) return;
+
+  const emUso = db.pratos.some(p => (!!p.ehBase === isBase) && p.regra === valor);
+  if (emUso) {
+    alert(`Não é possível excluir "${valor}" porque existem receitas usando essa opção. Altere-as antes.`);
+    return;
+  }
+
+  if (isBase) {
+    db.gruposBase = db.gruposBase.filter(g => g.val !== valor);
+  } else {
+    db.regrasPrato = db.regrasPrato.filter(r => r !== valor);
+  }
+  alternarModoSubReceita();
+  salvarNaNuvem();
+  abrirModalRegrasPrato();
+}
+
+
 function renderizarItensMontagem() {
   const tbody = document.getElementById("tbodyItensMontagem");
   tbody.innerHTML = "";
@@ -1280,16 +1464,20 @@ function renderizarItensMontagem() {
     tbody.appendChild(tr);
   });
 
+  const ehBase = document.getElementById("pratoEhBase") ? document.getElementById("pratoEhBase").checked : false;
+  const metaPeso = ehBase ? 1000 : 250;
+
   document.getElementById("resumoMacros").textContent = `Proteína: ${prot}g | Carboidrato: ${carb}g | Legumes/Base: ${leg}g`;
   const totalEl = document.getElementById("resumoTotalPeso");
-  totalEl.textContent = `Total Marmita P: ${totalP}g / 250g`;
-  totalEl.style.color = totalP === 250 ? "#15803d" : (totalP > 250 ? "#dc2626" : "#d97706");
+  totalEl.textContent = ehBase ? `Rendimento Total da Base: ${totalP}g (Ref: 1.000g)` : `Total Marmita P: ${totalP}g / 250g`;
+  totalEl.style.color = totalP === metaPeso ? "#15803d" : (!ehBase && totalP > 250 ? "#dc2626" : "#d97706");
 
-  const pct = Math.min((totalP / 250) * 100, 100);
+  const pct = Math.min((totalP / metaPeso) * 100, 100);
   const bar = document.getElementById("barraPeso");
   bar.style.width = pct + "%";
-  bar.style.background = totalP === 250 ? "#15803d" : (totalP > 250 ? "#dc2626" : "#d97706");
+  bar.style.background = totalP === metaPeso ? "#15803d" : (!ehBase && totalP > 250 ? "#dc2626" : "#d97706");
 }
+
 
 function salvarPrato() {
   let nome = document.getElementById("pratoNome").value.trim();
@@ -1421,10 +1609,89 @@ function excluirGrupoInsumo(nomeGrupo) {
 }
 
 
-function renderizarInsumos() {
-  const grupos = obterListaGrupos();
+let modoEstoqueAtivo = false;
 
-  // Atualiza o select do formulário no topo
+function atualizarBadgeAlertasEstoque() {
+  const btnAba3 = document.querySelectorAll("nav.tabs button")[2];
+  if (!btnAba3) return;
+  const uso = obterNecessidadeProducaoAba4();
+  let qtdAlertas = 0;
+
+  db.insumos.forEach(ins => {
+    const estAtual = Number(ins.estoque || 0);
+    const estMin = Number(ins.estoqueMin || 0);
+    const necProd = Number(uso[ins.id] || 0);
+    if ((necProd > 0 && estAtual < necProd) || (estMin > 0 && estAtual <= estMin)) {
+      qtdAlertas++;
+    }
+  });
+
+  btnAba3.innerHTML = qtdAlertas > 0
+    ? `3. Cadastro de Insumos <span style="background:#dc2626; color:#fff; padding:1px 6px; border-radius:10px; font-size:0.75rem; margin-left:4px;">🚨 ${qtdAlertas}</span>`
+    : `3. Cadastro de Insumos`;
+}
+
+function alternarModoEstoque() {
+  modoEstoqueAtivo = !modoEstoqueAtivo;
+  const btn = document.getElementById("btnToggleEstoque");
+  const btnBaixa = document.getElementById("btnBaixarProducaoEstoque");
+  const barraFiltro = document.getElementById("barraFiltroEstoque");
+
+  if (modoEstoqueAtivo) {
+    btn.textContent = "📦 Ocultar Controle de Estoque";
+    btn.style.background = "var(--primary)";
+    btn.style.color = "#fff";
+    if (btnBaixa) btnBaixa.style.display = "";
+    if (barraFiltro) barraFiltro.style.display = "flex";
+  } else {
+    btn.textContent = "📦 Ativar Controle de Estoque";
+    btn.style.background = "#fff";
+    btn.style.color = "var(--primary)";
+    if (btnBaixa) btnBaixa.style.display = "none";
+    if (barraFiltro) barraFiltro.style.display = "none";
+  }
+
+  document.querySelectorAll("#aba3 .col-estoque").forEach(el => {
+    el.style.display = modoEstoqueAtivo ? "" : "none";
+  });
+  renderizarInsumos();
+}
+
+
+function obterNecessidadeProducaoAba4() {
+  const uso = {};
+  if (!db.pratos || !db.planejamento) return uso;
+  db.pratos.forEach(p => {
+    if (p.ehBase) return;
+    const q = db.planejamento[p.id] || { P: 0, M: 0, G: 0 };
+    const fatorTotal = (q.P || 0) * 1 + (q.M || 0) * 1.2 + (q.G || 0) * 1.4;
+    if (fatorTotal > 0) {
+      (p.itens || []).forEach(it => {
+        const base = db.pratos.find(b => b.id === it.insumoId && b.ehBase);
+        if (base) {
+          const pesoTotalBase = (base.itens || []).reduce((acc, sub) => acc + Number(sub.pesoPronto || 0), 0);
+          if (pesoTotalBase > 0) {
+            const proporcao = (Number(it.pesoPronto || 0) * fatorTotal) / pesoTotalBase;
+            base.itens.forEach(sub => {
+              const subIns = getInsumo(sub.insumoId);
+              const kgCru = ((Number(sub.pesoPronto || 0) * proporcao) / 1000) / (subIns.fator || 1);
+              uso[sub.insumoId] = (uso[sub.insumoId] || 0) + kgCru;
+            });
+          }
+        } else {
+          const ins = getInsumo(it.insumoId);
+          const kgCru = ((it.pesoPronto * fatorTotal) / 1000) / (ins.fator || 1);
+          uso[it.insumoId] = (uso[it.insumoId] || 0) + kgCru;
+        }
+      });
+    }
+  });
+  return uso;
+}
+
+function renderizarInsumos() {
+  atualizarBadgeAlertasEstoque();
+  const grupos = obterListaGrupos();
   const selTopo = document.getElementById("insumoGrupo");
   if (selTopo) {
     const valAtual = selTopo.value;
@@ -1432,13 +1699,54 @@ function renderizarInsumos() {
     if (grupos.includes(valAtual)) selTopo.value = valAtual;
   }
 
+  const usoProducao = obterNecessidadeProducaoAba4();
+  const filtroEst = (modoEstoqueAtivo && document.getElementById("filtroStatusEstoque"))
+    ? document.getElementById("filtroStatusEstoque").value
+    : "todos";
+
   const tbody = document.getElementById("tbodyInsumos");
   tbody.innerHTML = "";
+  let exibidos = 0;
+
   db.insumos.forEach((ins, idx) => {
     const custoReal = ins.preco / (ins.fator || 1);
+    const estAtual = Number(ins.estoque || 0);
+    const estMin = Number(ins.estoqueMin || 0);
+    const necProd = Number(usoProducao[ins.id] || 0);
+
+    const emFaltaProd = necProd > 0 && estAtual < necProd;
+    const abaixoMin = estMin > 0 && estAtual <= estMin;
+
+    // Aplica o filtro rápido se o Modo Estoque estiver ativo
+    if (modoEstoqueAtivo) {
+      if (filtroEst === "alertas" && !emFaltaProd && !abaixoMin) return;
+      if (filtroEst === "producao" && necProd <= 0) return;
+    }
+    exibidos++;
+
+    let rowStyle = "";
+    let statusBadge = `<span class="badge badge-leg">✅ OK</span>`;
+
+    if (modoEstoqueAtivo) {
+      if (emFaltaProd) {
+        const falta = (necProd - estAtual).toFixed(3);
+        rowStyle = "background:#fee2e2; border-left:4px solid #dc2626;";
+        statusBadge = `<span class="badge badge-prot">🚨 Falta ${falta}${ins.unid} p/ Produção!</span>`;
+      } else if (abaixoMin) {
+        rowStyle = "background:#fef3c7; border-left:4px solid #d97706;";
+        statusBadge = `<span class="badge badge-carb">⚠️ Estoque Mínimo</span>`;
+      } else if (necProd > 0) {
+        rowStyle = "background:#f0fdf4; border-left:4px solid #16a34a;";
+        statusBadge = `<span class="badge badge-leg">🍲 Atende Produção</span>`;
+      }
+    }
+
     const tr = document.createElement("tr");
     if (idx === insumoEditandoIdx) tr.className = "editing-row";
+    else if (rowStyle) tr.style.cssText = rowStyle;
+
     const opcoesGrupo = grupos.map(g => `<option value="${g}" ${ins.grupo === g ? "selected" : ""}>${g}</option>`).join("");
+    const displayEst = modoEstoqueAtivo ? "" : "none";
 
     tr.innerHTML = `
       <td><strong>${ins.nome}</strong></td>
@@ -1447,9 +1755,24 @@ function renderizarInsumos() {
           ${opcoesGrupo}
         </select>
       </td>
-      <td class="num"><input type="number" step="0.10" value="${ins.preco}" style="width:90px; text-align:right; padding:4px;" onchange="atualizarCampoInsumo(${idx}, 'preco', this.value)"></td>
-      <td class="num"><input type="number" step="0.01" value="${ins.fator}" style="width:80px; text-align:right; padding:4px;" onchange="atualizarCampoInsumo(${idx}, 'fator', this.value)"></td>
+      <td class="num"><input type="number" step="0.10" value="${ins.preco}" style="width:85px; text-align:right; padding:4px;" onchange="atualizarCampoInsumo(${idx}, 'preco', this.value)"></td>
+      <td class="num"><input type="number" step="0.01" value="${ins.fator}" style="width:70px; text-align:right; padding:4px;" onchange="atualizarCampoInsumo(${idx}, 'fator', this.value)"></td>
       <td class="num"><strong>${fmt(custoReal)}</strong></td>
+
+      <td class="num col-estoque" style="display:${displayEst};">
+        <div style="display:inline-flex; align-items:center; gap:4px;">
+          <input type="number" step="0.05" value="${estAtual}" style="width:75px; text-align:right; padding:4px; font-weight:700;" onchange="atualizarCampoInsumo(${idx}, 'estoque', this.value)">
+          <button type="button" class="btn btn-primary btn-sm" onclick="entradaRapidaEstoque(${idx})" title="Somar compra ao estoque">+</button>
+        </div>
+      </td>
+      <td class="num col-estoque" style="display:${displayEst};">
+        <input type="number" step="0.05" value="${estMin}" style="width:75px; text-align:right; padding:4px;" onchange="atualizarCampoInsumo(${idx}, 'estoqueMin', this.value)">
+      </td>
+      <td class="num col-estoque" style="display:${displayEst};">
+        <strong>${necProd > 0 ? necProd.toFixed(3) + " " + ins.unid : "-"}</strong>
+      </td>
+      <td class="col-estoque" style="display:${displayEst}; white-space:nowrap;">${statusBadge}</td>
+
       <td class="no-print" style="white-space: nowrap;">
         <button class="btn btn-edit btn-sm" onclick="editarInsumo(${idx})" title="Editar Nome e Dados">✏️</button>
         <button class="btn btn-danger btn-sm" onclick="excluirInsumo(${idx})" title="Excluir">🗑</button>
@@ -1457,6 +1780,10 @@ function renderizarInsumos() {
     `;
     tbody.appendChild(tr);
   });
+
+  if (exibidos === 0) {
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; color:#6b7280; padding:16px;">Nenhum insumo encontrado para este filtro de estoque.</td></tr>`;
+  }
 }
 
 
@@ -1468,6 +1795,10 @@ function atualizarCampoInsumo(idx, campo, valor) {
   } else if (campo === "fator") {
     const f = parseFloat(valor);
     db.insumos[idx].fator = (f && f > 0) ? f : 1;
+  } else if (campo === "estoque") {
+    db.insumos[idx].estoque = Math.max(0, parseFloat(valor) || 0);
+  } else if (campo === "estoqueMin") {
+    db.insumos[idx].estoqueMin = Math.max(0, parseFloat(valor) || 0);
   }
   renderizarInsumos();
   renderizarCardapio();
@@ -1475,6 +1806,42 @@ function atualizarCampoInsumo(idx, campo, valor) {
   if (typeof renderizarRelatorios === "function") renderizarRelatorios();
   salvarNaNuvem();
 }
+
+function entradaRapidaEstoque(idx) {
+  const ins = db.insumos[idx];
+  if (!ins) return;
+  const qtd = prompt(`Entrada de Mercadoria: ${ins.nome}\nEstoque atual: ${Number(ins.estoque || 0).toFixed(3)} ${ins.unid}\n\nQuantos ${ins.unid} você comprou para somar ao estoque?`);
+  if (!qtd) return;
+  const num = parseFloat(qtd.replace(",", "."));
+  if (isNaN(num) || num <= 0) {
+    alert("Quantidade inválida.");
+    return;
+  }
+  db.insumos[idx].estoque = Number((Number(ins.estoque || 0) + num).toFixed(3));
+  renderizarInsumos();
+  salvarNaNuvem();
+}
+
+function baixarEstoqueDaProducao() {
+  const uso = obterNecessidadeProducaoAba4();
+  const itensUsados = Object.keys(uso).filter(id => uso[id] > 0);
+  if (itensUsados.length === 0) {
+    alert("Não há pedidos ativos na Aba 4 para dar baixa no estoque.");
+    return;
+  }
+  if (!confirm(`Deseja descontar do estoque os ingredientes de todos os ${itensUsados.length} insumos utilizados nos pedidos atuais da Aba 4?`)) return;
+
+  db.insumos.forEach(ins => {
+    if (uso[ins.id] > 0) {
+      const novoSaldo = Math.max(0, Number(ins.estoque || 0) - uso[ins.id]);
+      ins.estoque = Number(novoSaldo.toFixed(3));
+    }
+  });
+  renderizarInsumos();
+  salvarNaNuvem();
+  alert("✅ Baixa de estoque concluída com sucesso!");
+}
+
 
 function editarInsumo(idx) {
   const ins = db.insumos[idx];
@@ -1636,17 +2003,27 @@ function calcularListaCompras() {
   const tbody = document.getElementById("tbodyListaCompras");
   tbody.innerHTML = "";
   let totalGeral = 0;
+  let temAlgumNecessario = false;
+  const abaterEstoque = document.getElementById("chkAbaterEstoqueCompras") ? document.getElementById("chkAbaterEstoqueCompras").checked : true;
 
   db.insumos.forEach(ins => {
-    const kg = totais[ins.id] || 0;
-    if (kg > 0) {
-      const sub = kg * ins.preco;
+    const kgNecessario = totais[ins.id] || 0;
+    if (kgNecessario > 0) {
+      temAlgumNecessario = true;
+      const estAtual = Number(ins.estoque || 0);
+      const kgComprar = abaterEstoque ? Math.max(0, kgNecessario - estAtual) : kgNecessario;
+      const sub = kgComprar * ins.preco;
       totalGeral += sub;
+
       const tr = document.createElement("tr");
+      if (abaterEstoque && kgComprar === 0) tr.style.background = "#f0fdf4";
+
       tr.innerHTML = `
         <td><strong>${ins.nome}</strong></td>
         <td>${ins.grupo}</td>
-        <td class="num"><strong>${kg.toFixed(3)} ${ins.unid}</strong></td>
+        <td class="num">${kgNecessario.toFixed(3)} ${ins.unid}</td>
+        <td class="num" style="color:${estAtual > 0 ? '#15803d' : '#6b7280'};">${estAtual.toFixed(3)} ${ins.unid}</td>
+        <td class="num"><strong>${kgComprar > 0 ? kgComprar.toFixed(3) + " " + ins.unid : "✅ Coberto"}</strong></td>
         <td class="num">${fmt(ins.preco)}</td>
         <td class="num"><strong>${fmt(sub)}</strong></td>
       `;
@@ -1654,11 +2031,13 @@ function calcularListaCompras() {
     }
   });
 
-  if (totalGeral === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#6b7280; padding:18px;">Informe as quantidades acima para gerar a lista de compras automaticamente.</td></tr>`;
+  if (!temAlgumNecessario) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#6b7280; padding:18px;">Informe as quantidades acima para gerar a lista de compras automaticamente.</td></tr>`;
   }
   document.getElementById("totalCompraEstimado").textContent = "Total Estimado: " + fmt(totalGeral);
+  atualizarBadgeAlertasEstoque();
 }
+
 
 function baixarBackup() {
   const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });

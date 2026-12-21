@@ -1822,6 +1822,15 @@ function entradaRapidaEstoque(idx) {
   salvarNaNuvem();
 }
 
+function gerarAssinaturaLoteAtual() {
+  if (!db.planejamento) return "";
+  const chaves = Object.keys(db.planejamento).sort();
+  return chaves.map(id => {
+    const q = db.planejamento[id] || { P: 0, M: 0, G: 0 };
+    return `${id}:${q.P || 0},${q.M || 0},${q.G || 0}`;
+  }).filter(str => !str.endsWith(":0,0,0")).join("|");
+}
+
 function baixarEstoqueDaProducao() {
   const uso = obterNecessidadeProducaoAba4();
   const itensUsados = Object.keys(uso).filter(id => uso[id] > 0);
@@ -1829,6 +1838,14 @@ function baixarEstoqueDaProducao() {
     alert("Não há pedidos ativos na Aba 4 para dar baixa no estoque.");
     return;
   }
+
+  // TRAVA DE SEGURANÇA CONTRA DUPLO CLIQUE NO MESMO LOTE
+  const assinaturaAtual = gerarAssinaturaLoteAtual();
+  if (assinaturaAtual && db.ultimaBaixaHash === assinaturaAtual) {
+    alert("⚠️ Trava de Segurança: Este exato lote de produção já teve baixa no estoque!\n\nAtualize o status dos pedidos concluídos na Aba 5 ou lance novos pedidos antes de dar uma nova baixa.");
+    return;
+  }
+
   if (!confirm(`Deseja descontar do estoque os ingredientes de todos os ${itensUsados.length} insumos utilizados nos pedidos atuais da Aba 4?`)) return;
 
   db.insumos.forEach(ins => {
@@ -1837,10 +1854,16 @@ function baixarEstoqueDaProducao() {
       ins.estoque = Number(novoSaldo.toFixed(3));
     }
   });
+
+  // Registra que este lote já foi baixado (sincroniza com o Google Sheets)
+  db.ultimaBaixaHash = assinaturaAtual;
+
   renderizarInsumos();
+  if (typeof calcularListaCompras === "function") calcularListaCompras();
   salvarNaNuvem();
-  alert("✅ Baixa de estoque concluída com sucesso!");
+  alert("✅ Baixa de estoque concluída com sucesso e lote travado contra duplicidade!");
 }
+
 
 
 function editarInsumo(idx) {

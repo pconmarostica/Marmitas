@@ -2758,19 +2758,37 @@ function renderizarMapaCozinha() {
     return;
   }
 
-  tbody.innerHTML = lista.map(item => `
-    <tr>
-      <td><strong>${item.nome}</strong></td>
-      <td style="text-align:center;">${item.P > 0 ? `<strong>${item.P}</strong>` : "-"}</td>
-      <td style="text-align:center;">${item.M > 0 ? `<strong>${item.M}</strong>` : "-"}</td>
-      <td style="text-align:center;">${item.G > 0 ? `<strong>${item.G}</strong>` : "-"}</td>
-      <td style="text-align:center;"><span class="badge badge-base">${item.total} un</span></td>
-      <td style="text-align: center;">
-        <input type="checkbox" onchange="this.closest('tr').classList.toggle('prato-montado', this.checked)" style="width: 18px; height: 18px; cursor: pointer;">
-      </td>
+  if (!db.pratosMontados) db.pratosMontados = {};
 
-    </tr>
-  `).join("");
+  tbody.innerHTML = lista.map(item => {
+    const marcado = !!db.pratosMontados[item.nome];
+    const nomeEscapado = item.nome.replace(/'/g, "\\'");
+    return `
+      <tr class="${marcado ? 'prato-montado' : ''}">
+        <td><strong>${item.nome}</strong></td>
+        <td style="text-align:center;">${item.P > 0 ? `<strong>${item.P}</strong>` : "-"}</td>
+        <td style="text-align:center;">${item.M > 0 ? `<strong>${item.M}</strong>` : "-"}</td>
+        <td style="text-align:center;">${item.G > 0 ? `<strong>${item.G}</strong>` : "-"}</td>
+        <td style="text-align:center;"><span class="badge badge-base">${item.total} un</span></td>
+        <td style="text-align: center;">
+          <input type="checkbox" ${marcado ? 'checked' : ''} onchange="alternarPratoMontado('${nomeEscapado}', this.checked, this)" style="width: 18px; height: 18px; cursor: pointer;">
+        </td>
+      </tr>
+    `;
+  }).join("");
+
+}
+
+function alternarPratoMontado(nomePrato, feito, checkbox) {
+  if (!db.pratosMontados) db.pratosMontados = {};
+  if (feito) {
+    db.pratosMontados[nomePrato] = true;
+  } else {
+    delete db.pratosMontados[nomePrato];
+  }
+  const tr = checkbox.closest("tr");
+  if (tr) tr.classList.toggle("prato-montado", feito);
+  salvarNaNuvem();
 }
 
 const _origRenderizarTudo = renderizarTudo;

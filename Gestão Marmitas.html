@@ -2750,20 +2750,38 @@ function renderizarMapaCozinha() {
     totalGeral += qtd;
   });
 
-  if (badgeTotal) badgeTotal.textContent = totalGeral + (totalGeral === 1 ? " marmita" : " marmitas");
+   if (!db.pratosMontados) db.pratosMontados = {};
 
   const lista = Object.values(mapa).sort((a, b) => b.total - a.total);
-  if (lista.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#6b7280; padding:12px;">Nenhum pedido pendente ou em produção no momento.</td></tr>`;
-    return;
+
+  // Calcula quantas marmitas ainda faltam (subtraindo os pratos marcados como Feito)
+  let totalFaltando = 0;
+  lista.forEach(item => {
+    if (!db.pratosMontados[item.nome]) {
+      totalFaltando += item.total;
+    }
+  });
+
+  if (badgeTotal) {
+    if (totalGeral === 0) {
+      badgeTotal.textContent = "0 marmitas";
+    } else if (totalFaltando === totalGeral) {
+      badgeTotal.textContent = `${totalGeral} ${totalGeral === 1 ? "marmita" : "marmitas"}`;
+    } else {
+      badgeTotal.textContent = `${totalFaltando} restantes (de ${totalGeral})`;
+    }
   }
 
-  if (!db.pratosMontados) db.pratosMontados = {};
+  if (lista.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#6b7280; padding:12px;">Nenhum pedido pendente ou em produção no momento.</td></tr>`;
+    return;
+  }
 
   tbody.innerHTML = lista.map(item => {
     const marcado = !!db.pratosMontados[item.nome];
     const nomeEscapado = item.nome.replace(/'/g, "\\'");
     return `
+
       <tr class="${marcado ? 'prato-montado' : ''}">
         <td><strong>${item.nome}</strong></td>
         <td style="text-align:center;">${item.P > 0 ? `<strong>${item.P}</strong>` : "-"}</td>
@@ -2786,10 +2804,10 @@ function alternarPratoMontado(nomePrato, feito, checkbox) {
   } else {
     delete db.pratosMontados[nomePrato];
   }
-  const tr = checkbox.closest("tr");
-  if (tr) tr.classList.toggle("prato-montado", feito);
+  renderizarMapaCozinha();
   salvarNaNuvem();
 }
+
 
 const _origRenderizarTudo = renderizarTudo;
 renderizarTudo = function() {
